@@ -227,7 +227,7 @@ const count=n=>n+(n===1?' driver':' drivers');
 const engines=n=>n+(n===1?' engine':' engines');
 const deadline=e=>new Date(Date.parse(e.end)-DEADLINE_DAYS*864e5).toISOString().slice(0,10);
 const closed=e=>todayIn()>deadline(e);
-const dl=e=>day(deadline(e),{weekday:'short',day:'numeric',month:'short'});
+const dl=e=>day(deadline(e),{weekday:'short',day:'numeric',month:'short'})+', 23:59'; // open until the end of that day, Italian time
 const byCat=(a,b)=>CATEGORIES.indexOf(a.cat)-CATEGORIES.indexOf(b.cat)||a.name.localeCompare(b.name);
 const isOpen=(l,e)=>!closed(e)||!!l?.reopened; // IAME can reopen one team's list after the deadline
 const picks=e=>!CHOOSE_ENGINES.includes(e);
@@ -275,7 +275,7 @@ const pages={
   const per=CATEGORIES.map(c=>[c,here.filter(x=>x.cat===c).length]).filter(x=>x[1]).map(([c,n])=>c+': '+n).join(', ');
   return `<div class="w"><div class="row"><a class="back" href="#teams"><span class="sr">Back to </span>Teams</a><button class="quiet" data-do="lock">Log out</button></div><h1>${safe(t.name)}</h1>
    <nav class="menu" style="margin-top:18px"><a href="#team/${t.id}/lineup"><span>Line up<small>${here.length?`${count(new Set(here.map(x=>x.name.toLowerCase())).size)}. ${safe(per)}`:'No drivers yet. Add your drivers first.'}</small></span><i class="go"></i></a></nav>
-   <h3>Races</h3><p class="intro">Open a race to choose the drivers taking part. Lists close ${DEADLINE_DAYS} days before the last day of the race.</p>
+   <h3>Races</h3><p class="intro">Open a race to choose the drivers taking part. Lists close at 23:59 Italian time, ${DEADLINE_DAYS} days before the last day of the race.</p>
    ${here.length&&mine.length<open.length?`<p style="margin:0 0 10px"><b>${allRaces?`All ${open.length} races.`:`${mine.length} races for the categories in your line up.`}</b></p><button data-do="allraces">${allRaces?'Show only races for our line up':`Show all ${open.length} races`}</button>`:''}
    ${byMonth(list,e=>{const [k,txt]=state(t.id,d,e);return `<li class="link"><a href="#team/${t.id}/${encodeURIComponent(e.id)}"><div class="race"><div class="d">${dates(e)}</div><div class="e"><b>${safe(label(e))}</b><span>${safe(e.track)}<br>${safe(classes(e))}</span><span class="st ${k}">${txt}</span><span>${closed(e)?'Closed, deadline was':'Send by'} ${dl(e)}</span></div></div><i class="go"></i></a></li>`})}${status()}</div>`},
  lineup(t){
@@ -386,7 +386,7 @@ function excel(e){
  // a cell is [value, style] or [value, style, formula]. Styles: 0 text, 1 title, 2 header, 3 bordered, 4 total, 5 note, 6 bold
  const sheet=(rows,widths,extra='',view='')=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0">${view}</sheetView></sheetViews><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map((r,i)=>`<row r="${i+1}">${r.map(([v,s=0,f],c)=>{const at=col[c]+(i+1);return f?`<c r="${at}" s="${s}"><f>${X(f)}</f><v>${v}</v></c>`:typeof v==='number'?`<c r="${at}" s="${s}"><v>${v}</v></c>`:`<c r="${at}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`}).join('')}</row>`).join('')}</sheetData>${extra}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>`;
  const long=d=>day(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),full=x=>new Date(x).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
- const s=[[['IAME engine order',1]],[[label(e),6]],[[`${e.track}, ${dates(e)} ${e.end.slice(0,4)}`]],[[`Deadline for lists: ${long(deadline(e))}`]],[[`Made on ${full(Date.now())}`]],[]];
+ const s=[[['IAME engine order',1]],[[label(e),6]],[[`${e.track}, ${dates(e)} ${e.end.slice(0,4)}`]],[[`Deadline for lists: ${long(deadline(e))}, 23:59`]],[[`Made on ${full(Date.now())}`]],[]];
  const block=(list,key,column,more)=>{const from=s.length+1;list.forEach(k=>{const l=o.rows.filter(x=>x[key]===k),n=s.length+1;s.push([[k,3],[l.length,3,`COUNTIFS(Drivers!$${column}$2:$${column}$500,A${n})`],[sum(l),3,`SUMIFS(Drivers!$E$2:$E$500,Drivers!$${column}$2:$${column}$500,A${n})`],...(more?[[more(k),3]]:[])])});
   const to=s.length;s.push([['Total',4],[o.rows.length,4,`SUM(B${from}:B${to})`],[sum(o.rows),4,`SUM(C${from}:C${to})`],...(more?[['',4]]:[])])};
  s.push([['Team',2],['Drivers',2],['Engines',2],['List received',2]]);
