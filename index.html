@@ -119,6 +119,7 @@ th,td{padding:10px 16px;text-align:right;border-bottom:1px solid var(--line)}th{
 .inst .main{width:100%;margin-bottom:4px}.inst .demo{margin:8px 0}
 .box{background:rgba(255,255,255,.8);border-radius:16px;padding:14px 16px}.box p{margin:0 0 10px}
 .fix{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--ink)}
+.send .err{font-size:16px;margin:0 0 6px}
 .none{margin:0;color:var(--soft)}
 .send{position:fixed;left:0;right:0;bottom:0;padding:14px 0 calc(14px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
@@ -272,7 +273,7 @@ const pages={
   const open=races().filter(e=>when(e)!=='done'),mine=open.filter(e=>fits(d,e)),list=allRaces||!here.length?open:mine;
   const per=CATEGORIES.map(c=>[c,here.filter(x=>x.cat===c).length]).filter(x=>x[1]).map(([c,n])=>c+': '+n).join(', ');
   return `<div class="w"><div class="row"><a class="back" href="#teams"><span class="sr">Back to </span>Teams</a><button class="quiet" data-do="lock">Log out</button></div><h1>${safe(t.name)}</h1>
-   <nav class="menu" style="margin-top:18px"><a href="#team/${t.id}/lineup"><span>Line up<small>${here.length?`${count(here.length)}. ${safe(per)}`:'No drivers yet. Add your drivers first.'}</small></span><i class="go"></i></a></nav>
+   <nav class="menu" style="margin-top:18px"><a href="#team/${t.id}/lineup"><span>Line up<small>${here.length?`${count(new Set(here.map(x=>x.name.toLowerCase())).size)}. ${safe(per)}`:'No drivers yet. Add your drivers first.'}</small></span><i class="go"></i></a></nav>
    <h3>Races</h3><p class="intro">Open a race to choose the drivers taking part. Lists close ${DEADLINE_DAYS} days before the last day of the race.</p>
    ${here.length&&mine.length<open.length?`<p style="margin:0 0 10px"><b>${allRaces?`All ${open.length} races.`:`${mine.length} races for the categories in your line up.`}</b></p><button data-do="allraces">${allRaces?'Show only races for our line up':`Show all ${open.length} races`}</button>`:''}
    ${byMonth(list,e=>{const [k,txt]=state(t.id,d,e);return `<li class="link"><a href="#team/${t.id}/${encodeURIComponent(e.id)}"><div class="race"><div class="d">${dates(e)}</div><div class="e"><b>${safe(label(e))}</b><span>${safe(e.track)}<br>${safe(classes(e))}</span><span class="st ${k}">${txt}</span><span>${closed(e)?'Closed, deadline was':'Send by'} ${dl(e)}</span></div></div><i class="go"></i></a></li>`})}${status()}</div>`},
@@ -338,7 +339,11 @@ function theList(d){if(!fixing)return d.lists[race.id]??={pick:[]};
  return draft}
 function sendBar(t,d,e){const real=d.lists[e.id],l=fixing?{...theList(d),sent:real?.sent,at:real?.at}:real||{pick:[]},n=l.pick.length,eng=l.pick.map(id=>engOf(t,l,id)),open=eng.filter(x=>x===null).length,tot=eng.reduce((a,b)=>a+b,0);
  if(l.sent&&same(t,l))return `<p class="st ok" role="status">List sent ${stamp(l.at)}: ${n?`${count(n)}, ${engines(tot)}`:'no drivers'}. ${LIVE?(fixing?'':'IAME can see it now.'):'Preview: saved on this phone only.'}</p>`.replace('List sent',fixing?'List saved':real?.by?'Corrected by IAME':'List sent');
- return `<p>${count(n)} chosen${n&&!open?`, ${engines(tot)}`:''}${open?`. Choose the engines for ${open===1?'1 driver':open+' drivers'}`:fixing?'. Not saved yet':l.sent?'. Changed since you sent it':''}</p><button class="main" data-do="send"${open?' disabled':''}>${fixing?(n?'Save correction':'Save: no drivers'):l.sent?'Send new list':n?'Send list':'Send: we have no drivers here'}</button>`}
+ return `${twice(d,l)}<p>${count(n)} chosen${n&&!open?`, ${engines(tot)}`:''}${open?`. Choose the engines for ${open===1?'1 driver':open+' drivers'}`:fixing?'. Not saved yet':l.sent?'. Changed since you sent it':''}</p><button class="main" data-do="send"${open?' disabled':''}>${fixing?(n?'Save correction':'Save: no drivers'):l.sent?'Send new list':n?'Send list':'Send: we have no drivers here'}</button>`}
+
+// the same driver ticked in two categories of one race (allowed, but easy to do by mistake)
+const twice=(d,l)=>{const by={};l.pick.forEach(id=>{const x=d.drivers.find(v=>v.id===id);if(x)(by[x.name.toLowerCase()]??=[]).push(x)});
+ return Object.values(by).filter(v=>v.length>1).map(v=>`<p class="err two">${safe(v[0].name)} is chosen in ${v.map(x=>safe(x.cat)).join(' and ')}. Is that right?</p>`).join('')};
 
 // ---------- GOOGLE SHEET ----------
 // The Sheet has the line ups and the lists that were sent. Ticks that are not sent yet stay on this phone.
@@ -366,10 +371,10 @@ async function sync(){ // get the newest lists, at most every 15 seconds
  if(whoami()===who&&!busy&&JSON.stringify(TEAMS.map(t=>teamData(t.id)))+syncWarn!==had&&!document.activeElement?.matches('input:not([type=checkbox]),select')){const y=scrollY;draw();scrollTo(0,y)}}
 let busy=false;
 async function run(btn,text,action,extra,done){ // one change in the Sheet
- if(busy)return;busy=true;const was=btn.textContent,at=location.hash;btn.disabled=true;btn.textContent=text;document.querySelectorAll('.err').forEach(p=>p.textContent='');
+ if(busy)return;busy=true;const was=btn.textContent,at=location.hash;btn.disabled=true;btn.textContent=text;document.querySelectorAll('.err:not(.two)').forEach(p=>p.textContent='');
  try{await call(whoami(),action,{team:team.id,...extra});busy=false;done?.();if(location.hash===at){const y=scrollY;draw();scrollTo(0,y)}return true}
  catch(e){busy=false;btn.disabled=false;btn.textContent=was;if(location.hash!==at)return;
-  let p=btn.closest('form,.send,.ask,.box')?.querySelector('.err');if(!p){p=document.createElement('p');p.className='err';p.setAttribute('role','alert');p.style.marginBottom='8px';btn.before(p)}p.textContent=e.message}}
+  let p=btn.closest('form,.send,.ask,.box')?.querySelector('.err:not(.two)');if(!p){p=document.createElement('p');p.className='err';p.setAttribute('role','alert');p.style.marginBottom='8px';btn.before(p)}p.textContent=e.message}}
 
 // ---------- IAME ORDER ----------
 const order=e=>{const teams=[...TEAMS].sort((a,b)=>a.name.localeCompare(b.name)).map(team=>{const d=teamData(team.id),l=d.lists[e.id];return {team,out:d.drivers.some(x=>!x.gone)&&!fits(d,e),sent:l?.sent||null,at:l?.at,by:l?.by,reopened:closed(e)&&l?.reopened}});
