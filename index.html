@@ -349,10 +349,11 @@ const twice=(d,l)=>{const by={};l.pick.forEach(id=>{const x=d.drivers.find(v=>v.
 // ---------- GOOGLE SHEET ----------
 // The Sheet has the line ups and the lists that were sent. Ticks that are not sent yet stay on this phone.
 let codes=recall('codes')||{},lastSync={},syncWarn='';
-async function call(who,action,extra={},code=codes[who]){
- let a;try{const res=await fetch(API,{method:'POST',body:JSON.stringify({who,code,action,...extra}),signal:AbortSignal.timeout(45000)});if(!res.ok)throw 0;a=await res.json()}
+async function call(who,action,extra={},code){
+ let a;try{const res=await fetch(API,{method:'POST',body:JSON.stringify({who,...(code?{code}:{pass:codes[who]}),action,...extra}),signal:AbortSignal.timeout(45000)});if(!res.ok)throw 0;a=await res.json()}
  catch(e){throw Object.assign(Error('No connection. Check your internet and try again.'),{kind:'net'})}
  if(a.error)throw Object.assign(Error(a.error),{kind:a.kind});
+ if(code){codes[who]=a.pass;keep('codes',codes)}
  Object.entries(a.teams).forEach(([id,t])=>merge(id,t));lastSync[who]=Date.now();syncWarn=''}
 function merge(id,t){
  const old=teamData(id),lists={},last={};
@@ -484,9 +485,12 @@ addEventListener('change',ev=>{const x=ev.target;
 addEventListener('submit',ev=>{ev.preventDefault();const act=ev.target.dataset.do;
  if(LIVE&&act==='unlock'){const who=team.id,code=$('code').value.trim(),btn=ev.target.querySelector('button');if(!code){$('err').textContent='Type the access code first.';$('code').focus();return}
   if(busy)return;busy=true;btn.disabled=true;btn.textContent='Opening…';$('err').textContent='';
-  call(who,'load',{},code).then(()=>{busy=false;codes[who]=code;keep('codes',codes);open.add(who);keep('open',[...open]);draw();scrollTo(0,0)})
+  call(who,'load',{},code).then(()=>{busy=false;open.add(who);keep('open',[...open]);draw();scrollTo(0,0)})
    .catch(e=>{busy=false;if(!$('code'))return;btn.disabled=false;btn.textContent='Open page';$('err').textContent=e.message;$('code').select()});return}
- if(act==='unlock'){if($('code').value.trim()!==DEMO_CODES[team.id]){$('err').textContent='That code is not right. Check it and try again.';$('code').select();return}
+ if(act==='unlock'){const all=recall('wrong')||{},w=all[team.id]?.until>Date.now()?all[team.id]:{n:0},stop=t=>{$('err').textContent=t;$('code').select()};
+  if(w.n>=3)return stop('Too many wrong codes. This page is locked. Try again in 15 minutes.');
+  if($('code').value.trim()!==DEMO_CODES[team.id]){all[team.id]={n:w.n+1,until:Date.now()+9e5};keep('wrong',all);const left=2-w.n;return stop(left?`That code is not right. ${left} ${left===1?'try':'tries'} left.`:'Too many wrong codes. This page is locked for 15 minutes.')}
+  delete all[team.id];keep('wrong',all);
   open.add(team.id);keep('open',[...open]);draw();scrollTo(0,0)}
  if(act==='add'){const tidy=id=>$(id).value.trim().replace(/\s+/g,' '),first=tidy('dn'),last=tidy('ds'),name=full(last,first),cat=$('dc').value,d=teamData(team.id);lastCat=cat;
   if(!first||!last){$('err').textContent='Fill in both the name and the surname.';$(first?'ds':'dn').focus();return}
