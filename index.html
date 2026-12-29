@@ -117,7 +117,7 @@ th,td{padding:10px 16px;text-align:right;border-bottom:1px solid var(--line)}th{
 .inst details[open] summary::after{transform:rotate(225deg);margin-top:5px}
 .inst ol{margin:0;padding:0 0 16px 24px}.inst li{display:list-item;padding:4px 0 4px 4px;border:0}.inst li::marker{font-weight:700}.inst svg{vertical-align:-3px;margin:0 2px}
 .inst .main{width:100%;margin-bottom:4px}.inst .demo{margin:8px 0}
-.box{background:rgba(255,255,255,.8);border-radius:16px;padding:14px 16px}.box p{margin:0 0 10px}
+.box{background:rgba(255,255,255,.8);border-radius:16px;padding:14px 16px}.box p{margin:0 0 10px}.box p a{display:inline-block;padding:9px 0 3px;color:inherit}
 .fix{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--ink)}
 .send .err{font-size:16px;margin:0 0 6px}
 .none{margin:0;color:var(--soft)}
@@ -288,7 +288,7 @@ const pages={
  race(t,e){
   const d=teamData(t.id),l=d.lists[e.id]||{pick:[]},here=d.drivers.filter(x=>!x.gone);
   const head=`<div class="w"><a class="back" href="#team/${t.id}"><span class="sr">Back to </span>${safe(t.name)}</a><h1 style="font-size:32px">${safe(label(e))}</h1><p class="intro">${safe(e.track)}, ${dates(e)}<br><b>${l.reopened&&closed(e)?'IAME reopened this list for you. Change it and send it again.':(closed(e)?'Closed, deadline was':'Send your list by')+' '+dl(e)}</b></p>`;
-  if(!isOpen(l,e))return head+(l.by?'<p class="st ok">Corrected by IAME.</p>':'')+(l.sent?(l.sent.length?listOf(l.sent):'<p>You told IAME that you have no drivers in this race.</p>'):'<p class="err">No list was sent before the deadline.</p>')+'<p class="demo">The deadline has passed, so this list can no longer be changed here. Contact IAME if something is wrong.</p></div>';
+  if(!isOpen(l,e))return head+(when(e)==='done'?'<p class="demo">This race is finished.</p>':`<div class="box" style="margin-bottom:20px"><p style="margin:0"><b>Please contact IAME to modify the line up for this race.</b><br><a href="tel:+39035883022">+39 035 883022</a> or <a href="mailto:info@iame.it">info@iame.it</a></p></div>`)+(l.by?'<p class="st ok">Corrected by IAME.</p>':'')+(l.sent?(l.sent.length?listOf(l.sent):'<p>You told IAME that you have no drivers in this race.</p>'):'<p class="err">No list was sent before the deadline.</p>')+'</div>';
   return head+tickList(t,e,l,here)+`
    ${picks(t.id)?`<p class="demo">Each driver takes ${ENGINES} engines.</p>`:''}<div class="send"><div class="w" id="send">${sendBar(t.id,d,e)}</div></div></div>`},
  fix(t,e){ // IAME corrects or reopens one team's list
