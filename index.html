@@ -232,7 +232,8 @@ const dl=e=>day(deadline(e),{weekday:'short',day:'numeric',month:'short'})+', 23
 const byCat=(a,b)=>CATEGORIES.indexOf(a.cat)-CATEGORIES.indexOf(b.cat)||a.name.localeCompare(b.name);
 const isOpen=(l,e)=>!closed(e)||!!l?.reopened; // IAME can reopen one team's list after the deadline
 const picks=e=>!CHOOSE_ENGINES.includes(e);
-const engOf=(t,l,id)=>picks(t)?ENGINES:l.eng?.[id]??null;
+const CHOICES=[1,2]; // Birelart and KR Motorsport: engines per driver. No engine = do not choose the driver
+const engOf=(t,l,id)=>picks(t)?ENGINES:CHOICES.includes(l.eng?.[id])?l.eng[id]:null;
 const sum=l=>l.reduce((n,x)=>n+x.eng,0);
 // is the list on screen the same as the one that was sent?
 const same=(t,l)=>l.pick.length===l.sent.length&&l.sent.every(x=>l.pick.includes(x.id)&&engOf(t,l,x.id)===x.eng);
@@ -333,7 +334,7 @@ const coming=(d,id)=>races().filter(e=>when(e)!=='done'&&isOpen(d.lists[e.id],e)
 const classesOf=e=>[...(e.classes||[])].sort((a,b)=>CATEGORIES.indexOf(a)-CATEGORIES.indexOf(b));
 const listOf=l=>`<ul>${[...l].sort(byCat).map(x=>`<li style="grid-template-columns:1fr auto"><div class="e"><b>${safe(x.name)}</b><span>${safe(x.cat)}</span></div><div class="d">${engines(x.eng)}</div></li>`).join('')}</ul>`;
 // the ticks for one race
-const tickList=(t,e,l,here)=>{const none=classesOf(e).filter(c=>!here.some(v=>v.cat===c));return classesOf(e).filter(c=>!none.includes(c)).map(c=>{const x=here.filter(v=>v.cat===c).sort(byCat);return `<h4>${safe(c)}</h4>${x.length?`<ul>${x.map(v=>{const on=l.pick.includes(v.id);return `<li class="tick"><label><input type="checkbox" data-pick="${v.id}"${on?' checked':''}>${safe(v.name)}</label>${on&&!picks(t.id)?`<label class="eng">Engines<select data-eng="${v.id}"><option value="">Choose</option>${[0,1,2,3,4,5,6,7,8].map(n=>`<option${l.eng?.[v.id]===n?' selected':''}>${n}</option>`).join('')}</select></label>`:''}</li>`}).join('')}</ul>`:''}`}).join('')+(none.length?`<p class="demo">Also at this race, with no drivers in the line up: ${none.map(safe).join(', ')}.</p>`:'')};
+const tickList=(t,e,l,here)=>{const none=classesOf(e).filter(c=>!here.some(v=>v.cat===c));return classesOf(e).filter(c=>!none.includes(c)).map(c=>{const x=here.filter(v=>v.cat===c).sort(byCat);return `<h4>${safe(c)}</h4>${x.length?`<ul>${x.map(v=>{const on=l.pick.includes(v.id);return `<li class="tick"><label><input type="checkbox" data-pick="${v.id}"${on?' checked':''}>${safe(v.name)}</label>${on&&!picks(t.id)?`<label class="eng">Engines<select data-eng="${v.id}"><option value="">Choose</option>${CHOICES.map(n=>`<option${l.eng?.[v.id]===n?' selected':''}>${n}</option>`).join('')}</select></label>`:''}</li>`}).join('')}</ul>`:''}`}).join('')+(none.length?`<p class="demo">Also at this race, with no drivers in the line up: ${none.map(safe).join(', ')}.</p>`:'')};
 // the list being edited: the team's own, or a separate correction when IAME is editing (starts from the last list sent)
 let fixing=false,draft=null;
 function theList(d){if(!fixing)return d.lists[race.id]??={pick:[]};
@@ -480,7 +481,7 @@ addEventListener('click',ev=>{const a=ev.target.closest('a[href^="#"]');if(a){la
 addEventListener('change',ev=>{const x=ev.target;
  if(x.id==='cls'){cls=x.value;draw()}
  if(x.dataset.pick){const d=teamData(team.id),l=theList(d),id=x.dataset.pick;l.pick=x.checked?[...l.pick,id]:l.pick.filter(v=>v!==id);
-  if(x.checked&&!picks(team.id)&&l.eng?.[id]==null){const last=d.drivers.find(v=>v.id===id).eng;if(last!=null)(l.eng??={})[id]=last} // start from this driver's last number
+  if(x.checked&&!picks(team.id)&&engOf(team.id,l,id)===null){const last=d.drivers.find(v=>v.id===id).eng;if(CHOICES.includes(last))(l.eng??={})[id]=last} // start from this driver's last number
   saveTeam(team.id,d);draw();document.querySelector(`[data-pick="${id}"]`)?.focus({preventScroll:true})}
  if(x.dataset.eng){const d=teamData(team.id),l=theList(d),id=x.dataset.eng,l2=l.eng??={};if(x.value==='')delete l2[id];else l2[id]=d.drivers.find(v=>v.id===id).eng=+x.value;saveTeam(team.id,d);$('send').innerHTML=sendBar(team.id,d,race)}});
 addEventListener('submit',ev=>{ev.preventDefault();const act=ev.target.dataset.do;
