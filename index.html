@@ -98,6 +98,11 @@ h4 span{font-weight:500;color:var(--soft)}
 li.dr{grid-template-columns:1fr auto;align-items:center;padding:6px 8px 6px 16px;min-height:56px}
 li.dr b{overflow-wrap:anywhere}
 li.dr button{min-height:44px;border:0;color:#96330a}
+li.sum{grid-template-columns:1fr auto;align-items:center;gap:12px;min-height:48px;padding:8px 16px}
+li.sum b{overflow-wrap:anywhere}
+li.sum span{color:var(--soft);white-space:nowrap}
+.okay{color:var(--go)}
+.again{display:inline-flex;align-items:center;min-height:44px;margin-top:18px;padding:0 18px;border:2px solid currentColor;border-radius:12px;color:inherit;font-weight:700;text-decoration:none}
 li.ask{display:block;padding:14px 16px;background:#fbe9e0}
 li.ask div{display:flex;gap:10px;margin-top:10px}
 li.tick{display:block;padding:0}
@@ -294,6 +299,15 @@ const pages={
   if(!isOpen(l,e))return head+(when(e)==='done'?'<p class="demo">This race is finished.</p>':`<div class="box" style="margin-bottom:20px"><p style="margin:0"><b>Please contact IAME to modify the line up for this race.</b><br><a href="tel:+39035883022">+39 035 883022</a> or <a href="mailto:info@iame.it">info@iame.it</a></p></div>`)+(l.by?'<p class="st ok">Corrected by IAME.</p>':'')+(l.sent?(l.sent.length?listOf(l.sent):'<p>You told IAME that you have no drivers in this race.</p>'):'<p class="err">No list was sent before the deadline.</p>')+'</div>';
   return head+tickList(t,e,l,here)+`
    ${picks(t.id)?`<p class="demo">Each driver takes ${ENGINES} engines.</p>`:''}<div class="send"><div class="w" id="send">${sendBar(t.id,d,e)}</div></div></div>`},
+ check(t,e){ // the team sees only the chosen drivers, and confirms before the list goes to IAME
+  const d=teamData(t.id),l=d.lists[e.id]||{pick:[]},done=l.sent&&same(t.id,l),list=done?l.sent:l.pick.map(id=>({...d.drivers.find(v=>v.id===id),eng:engOf(t.id,l,id)}));
+  if(!done&&(!isOpen(l,e)||list.some(x=>x.eng===null)))return pages.race(t,e);
+  const url=`#team/${t.id}/${encodeURIComponent(e.id)}`,total=`${count(list.length)}, ${engines(sum(list))}`;
+  const cats=CATEGORIES.filter(c=>list.some(x=>x.cat===c)).map(c=>{const x=list.filter(v=>v.cat===c).sort(byCat);return `<h4>${safe(c)} <span>${count(x.length)}</span></h4><ul>${x.map(v=>`<li class="sum"><b>${safe(v.name)}</b><span>${engines(v.eng)}</span></li>`).join('')}</ul>`}).join('');
+  const top=(back,to,title,text)=>`<div class="w"><a class="back" href="${to}">${back}</a><h1>${title}</h1><p class="intro"><b>${safe(t.name)}</b><br>${safe(label(e))}<br>${safe(e.track)}, ${dates(e)}</p>${text}`;
+  if(done)return top('Races','#team/'+t.id,l.by?'Corrected by IAME':'List sent',`<div class="box" role="status"><p style="margin:0"><b class="okay">${l.by?'Corrected':'Sent'} ${stamp(l.at)}: ${list.length?total:'no drivers'}.</b><br>${LIVE?'IAME can see it now.':'Preview: saved on this phone only.'}${isOpen(l,e)?` You can still change it until ${closed(e)?'IAME closes it':dl(e)}.`:''}</p></div>${cats}${isOpen(l,e)?`<a class="again" href="${url}">Change this list</a>`:''}</div>`);
+  return top('Change list',url,'Check your list',`<p>${list.length?'These are the drivers you chose. Is everything right?':'You did not choose any drivers. IAME will see that you have no drivers in this race.'}${l.sent?` This replaces the list ${l.by?'IAME corrected':'you sent'} ${stamp(l.at)}.`:''}</p>${cats}
+   <div class="send"><div class="w" id="send">${twice(d,l)}<p>Total: ${list.length?total:'no drivers'}</p><button class="main" data-do="send">Confirm and send</button></div></div></div>`)},
  fix(t,e){ // IAME corrects or reopens one team's list
   const d=teamData(t.id),l=theList(d),was=d.lists[e.id],here=d.drivers.filter(x=>!x.gone||l.pick.includes(x.id));
   return `<div class="w"><a class="back" href="#iame/${encodeURIComponent(e.id)}"><span class="sr">Back to </span>Race</a><h1 style="font-size:32px">${safe(t.name)}</h1><p class="intro">${safe(label(e))}<br>${safe(e.track)}, ${dates(e)}</p>
@@ -342,7 +356,7 @@ function theList(d){if(!fixing)return d.lists[race.id]??={pick:[]};
  return draft}
 function sendBar(t,d,e){const real=d.lists[e.id],l=fixing?{...theList(d),sent:real?.sent,at:real?.at}:real||{pick:[]},n=l.pick.length,eng=l.pick.map(id=>engOf(t,l,id)),open=eng.filter(x=>x===null).length,tot=eng.reduce((a,b)=>a+b,0);
  if(l.sent&&same(t,l))return `<p class="st ok" role="status">List sent ${stamp(l.at)}: ${n?`${count(n)}, ${engines(tot)}`:'no drivers'}. ${LIVE?(fixing?'':'IAME can see it now.'):'Preview: saved on this phone only.'}</p>`.replace('List sent',fixing?'List saved':real?.by?'Corrected by IAME':'List sent');
- return `${twice(d,l)}<p>${count(n)} chosen${n&&!open?`, ${engines(tot)}`:''}${open?`. Choose the engines for ${open===1?'1 driver':open+' drivers'}`:fixing?'. Not saved yet':l.sent?'. Changed since you sent it':''}</p><button class="main" data-do="send"${open?' disabled':''}>${fixing?(n?'Save correction':'Save: no drivers'):l.sent?'Send new list':n?'Send list':'Send: we have no drivers here'}</button>`}
+ return `${twice(d,l)}<p>${count(n)} chosen${n&&!open?`, ${engines(tot)}`:''}${open?`. Choose the engines for ${open===1?'1 driver':open+' drivers'}`:fixing?'. Not saved yet':l.sent?'. Changed since you sent it':''}</p><button class="main" data-do="${fixing?'send':'check'}"${open?' disabled':''}>${fixing?(n?'Save correction':'Save: no drivers'):l.sent?'Send new list':n?'Send list':'Send: we have no drivers here'}</button>`}
 
 // the same driver ticked in two categories of one race (allowed, but easy to do by mistake)
 const twice=(d,l)=>{const by={};l.pick.forEach(id=>{const x=d.drivers.find(v=>v.id===id);if(x)(by[x.name.toLowerCase()]??=[]).push(x)});
@@ -437,7 +451,7 @@ let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(document.hid
 // ---------- NAVIGATION ----------
 let team=null,race=null;
 function draw(){
- const [p,a,b]=location.hash.slice(1).split('/');team=race=null;fixing=false;let h;
+ const [p,a,b,c]=location.hash.slice(1).split('/');team=race=null;fixing=false;let h;
  if(p==='teams')h=pages.teams();
  else if(p==='calendar')h=pages.calendar();
  else if(p==='iame'){team={id:'iame',name:'IAME restricted',iame:true};
@@ -445,7 +459,7 @@ function draw(){
  else if(p==='team'&&(team=TEAMS.find(t=>t.id===a))){
   if(!open.has(a))h=pages.code(team);
   else if(b==='lineup')h=pages.lineup(team);
-  else{race=b&&races().find(e=>e.id===decodeURIComponent(b));h=race?pages.race(team,race):pages.team(team)}}
+  else{race=b&&races().find(e=>e.id===decodeURIComponent(b));h=race?(c==='confirm'?pages.check(team,race):pages.race(team,race)):pages.team(team)}}
  else h=pages.home();
  $('app').innerHTML=h;
  if(LIVE&&team&&open.has(whoami())){if(syncWarn)$('app').querySelector('h1')?.insertAdjacentHTML('afterend',`<p class="err syncwarn" role="status" style="margin:0 0 12px">${syncWarn}</p>`);sync()}
@@ -457,6 +471,7 @@ addEventListener('hashchange',ev=>{const from=new URL(ev.oldURL).hash,to=locatio
 let lastY=0;addEventListener('scroll',()=>{lastY=scrollY},{passive:true});
 addEventListener('click',ev=>{const a=ev.target.closest('a[href^="#"]');if(a){lastY=scrollY;ev.preventDefault();location.hash=a.getAttribute('href')} // also works inside a preview window
  const b=ev.target.closest('button[data-do]');if(!b)return;const act=b.dataset.do;
+ if(act==='check'){lastY=scrollY;location.hash=`team/${team.id}/${encodeURIComponent(race.id)}/confirm`}
  if(act==='allraces'){allRaces=!allRaces;const y=scrollY;draw();scrollTo(0,y)}
  if(act==='install'&&installer){const p=installer;installer=null;p.prompt();p.userChoice.finally(()=>{if(onHome())draw()})}
  if(act==='past'){showPast=!showPast;draw()}
@@ -464,14 +479,14 @@ addEventListener('click',ev=>{const a=ev.target.closest('a[href^="#"]');if(a){la
  if(act==='ask'){asking=b.dataset.id;draw()}
  if(act==='cancel'){asking=null;draw()}
  if(LIVE&&act==='remove')return run(b,'Removing…','remove',{id:b.dataset.id},()=>{asking=null});
- if(LIVE&&act==='send'){const d=teamData(team.id),l=theList(d);return run(b,'Sending…','send',{race:race.id,list:l.pick.map(id=>({id,eng:engOf(team.id,l,id)}))},()=>{draft=null})}
+ if(LIVE&&act==='send'){const d=teamData(team.id),l=theList(d);return run(b,'Sending…','send',{race:race.id,list:l.pick.map(id=>({id,eng:engOf(team.id,l,id)}))},()=>{draft=null}).then(ok=>{if(ok&&!fixing)scrollTo(0,0)})}
  if(LIVE&&act==='reopen')return run(b,'One moment…','reopen',{race:race.id,on:!teamData(team.id).lists[race.id]?.reopened});
  if(act==='remove'){const d=teamData(team.id),id=b.dataset.id;coming(d,id).forEach(e=>{const l=d.lists[e.id];l.pick=l.pick.filter(x=>x!==id)});
   d.drivers.find(x=>x.id===id).gone=true;saveTeam(team.id,d);asking=null;draw()}
  if(act==='send'){const d=teamData(team.id),e=theList(d),l=d.lists[race.id]??={pick:[]};if(!fixing&&!isOpen(l,race))return draw();
   if(fixing){l.pick=[...e.pick];l.eng={...e.eng}}
   l.sent=l.pick.map(id=>{const x=d.drivers.find(v=>v.id===id);return {id,name:x.name,first:x.first,last:x.last,cat:x.cat,eng:engOf(team.id,l,id)}});l.at=Date.now();l.by=fixing?'IAME':undefined;delete l.reopened;
-  saveTeam(team.id,d);if(fixing||closed(race)){const y=scrollY;draw();scrollTo(0,y)}else $('send').innerHTML=sendBar(team.id,d,race)}
+  saveTeam(team.id,d);const y=scrollY;draw();scrollTo(0,fixing?y:0)}
  if(act==='reopen'){const d=teamData(team.id),l=d.lists[race.id]??={pick:[]};if(l.reopened)delete l.reopened;else l.reopened=true;saveTeam(team.id,d);draw()}
  if(act==='excel'){try{const name=`IAME Engine Order - ${label(race)} - ${race.end}`.replace(/[^\p{L}\p{N} ._-]/gu,'')+'.xlsx',file=new File([excel(race)],name,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   // in the installed iPhone app a download has no way back, so open the Share menu there
