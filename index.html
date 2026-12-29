@@ -149,17 +149,18 @@ const HIDE=['cotfa']; // championships left out of this app (cotfa = Champions o
 const HIDE_RACES=['2027-cotf-r5-tba','2027-cotf-r6-tba','2027-cotf-r7-tba']; // the 2027 Euro Series has only 4 rounds
 const EVERY_MINUTES=5;
 const CATEGORIES=['MINI U10','MINI GR3','OKNJ','OKN','OKJ','OK','KZ2','KZ'];
-// PREVIEW ONLY: simple codes. In the real app these must live in an online database, not in this file.
 const TEAMS=[
- {id:'birelart',name:'Birelart',code:'1111'},
- {id:'energy',name:'Energy',code:'2222'},
- {id:'fusion',name:'Fusion',code:'3333'},
- {id:'koski',name:'Koski',code:'4444'},
- {id:'kr-motorsport',name:'KR Motorsport',code:'5555'},
- {id:'team-driver',name:'Team Driver',code:'6666'},
- {id:'vdk',name:'VDK',code:'7777'},
- {id:'victory-lane',name:'Victory Lane',code:'8888'}];
-const IAME_CODE='9999'; // PREVIEW ONLY, opens the IAME page
+ {id:'birelart',name:'Birelart'},
+ {id:'energy',name:'Energy'},
+ {id:'fusion',name:'Fusion'},
+ {id:'koski',name:'Koski'},
+ {id:'kr-motorsport',name:'KR Motorsport'},
+ {id:'team-driver',name:'Team Driver'},
+ {id:'vdk',name:'VDK'},
+ {id:'victory-lane',name:'Victory Lane'}];
+// Where the lists are kept: the script on the private Google Sheet. Empty = demo, everything stays on this phone.
+const API='',LIVE=!!API;
+const DEMO_CODES={iame:'9999','birelart':'1111','energy':'2222','fusion':'3333','koski':'4444','kr-motorsport':'5555','team-driver':'6666','vdk':'7777','victory-lane':'8888'};
 const DEADLINE_DAYS=10; // lists close this many days before the LAST day of the race
 const ENGINES=2; // engines per driver for every team...
 const CHOOSE_ENGINES=['birelart','kr-motorsport']; // ...except these teams, which fill in the number themselves
@@ -202,8 +203,9 @@ const keep=(k,v)=>{memory[k]=v;try{localStorage.setItem('sign-on:'+k,JSON.string
 const recall=k=>{if(k in memory)return memory[k];try{return memory[k]=JSON.parse(localStorage.getItem('sign-on:'+k))}catch(e){return null}};
 const EXAMPLE={drivers:[['Driver One','MINI U10'],['Driver Two','MINI GR3'],['Driver Three','OKNJ'],['Driver Four','OKNJ'],['Driver Five','OK']].map(([name,cat],i)=>({id:'x'+i,name,cat})),lists:{}};
 // team data = {drivers:[{id,name,cat,gone}], lists:{raceId:{pick:[driver ids], eng:{driver id:engines}, sent:[{id,name,cat,eng}], at:time}}}
-const teamData=id=>recall('team3:'+id)||(id==='kr-motorsport'?structuredClone(EXAMPLE):{drivers:[],lists:{}});
-const saveTeam=(id,d)=>keep('team3:'+id,d);
+const KEY=LIVE?'team4:':'team3:';
+const teamData=id=>recall(KEY+id)||(!LIVE&&id==='kr-motorsport'?structuredClone(EXAMPLE):{drivers:[],lists:{}});
+const saveTeam=(id,d)=>keep(KEY+id,d);
 
 // ---------- HELPERS ----------
 const $=id=>document.getElementById(id);
@@ -264,7 +266,7 @@ const pages={
  code(t){
   return `<div class="w"><a class="back" href="#${t.iame?'home':'teams'}"><span class="sr">Back to </span>${t.iame?'Home':'Teams'}</a><h1>${safe(t.name)}</h1><p class="intro">Enter ${t.iame?'the IAME':"your team's"} access code to open this page.</p>
    <form data-do="unlock"><label>Access code<input type="password" id="code" autocomplete="off" inputmode="numeric"></label><p class="err" role="alert" id="err"></p><button class="main">Open page</button></form>
-   <p class="demo">Preview only: the code is ${t.code}.</p></div>`},
+   ${LIVE?'':`<p class="demo">Preview only: the code is ${DEMO_CODES[t.id]}.</p>`}</div>`},
  team(t){
   const d=teamData(t.id),here=d.drivers.filter(x=>!x.gone);
   const open=races().filter(e=>when(e)!=='done'),mine=open.filter(e=>fits(d,e)),list=allRaces||!here.length?open:mine;
@@ -334,10 +336,40 @@ let fixing=false,draft=null;
 function theList(d){if(!fixing)return d.lists[race.id]??={pick:[]};
  const key=team.id+'/'+race.id;if(draft?.key!==key){const l=d.lists[race.id];draft={key,pick:(l?.sent||[]).map(x=>x.id),eng:Object.fromEntries((l?.sent||[]).map(x=>[x.id,x.eng]))}}
  return draft}
-const store=d=>saveTeam(team.id,d);
 function sendBar(t,d,e){const real=d.lists[e.id],l=fixing?{...theList(d),sent:real?.sent,at:real?.at}:real||{pick:[]},n=l.pick.length,eng=l.pick.map(id=>engOf(t,l,id)),open=eng.filter(x=>x===null).length,tot=eng.reduce((a,b)=>a+b,0);
- if(l.sent&&same(t,l))return `<p class="st ok" role="status">List sent ${stamp(l.at)}: ${n?`${count(n)}, ${engines(tot)}`:'no drivers'}. Preview: saved on this phone only.</p>`.replace('List sent',fixing?'List saved':real?.by?'Corrected by IAME':'List sent');
+ if(l.sent&&same(t,l))return `<p class="st ok" role="status">List sent ${stamp(l.at)}: ${n?`${count(n)}, ${engines(tot)}`:'no drivers'}. ${LIVE?(fixing?'':'IAME can see it now.'):'Preview: saved on this phone only.'}</p>`.replace('List sent',fixing?'List saved':real?.by?'Corrected by IAME':'List sent');
  return `<p>${count(n)} chosen${n&&!open?`, ${engines(tot)}`:''}${open?`. Choose the engines for ${open===1?'1 driver':open+' drivers'}`:fixing?'. Not saved yet':l.sent?'. Changed since you sent it':''}</p><button class="main" data-do="send"${open?' disabled':''}>${fixing?(n?'Save correction':'Save: no drivers'):l.sent?'Send new list':n?'Send list':'Send: we have no drivers here'}</button>`}
+
+// ---------- GOOGLE SHEET ----------
+// The Sheet has the line ups and the lists that were sent. Ticks that are not sent yet stay on this phone.
+let codes=recall('codes')||{},lastSync={},syncWarn='';
+async function call(who,action,extra={},code=codes[who]){
+ let a;try{const res=await fetch(API,{method:'POST',body:JSON.stringify({who,code,action,...extra}),signal:AbortSignal.timeout(45000)});if(!res.ok)throw 0;a=await res.json()}
+ catch(e){throw Object.assign(Error('No connection. Check your internet and try again.'),{kind:'net'})}
+ if(a.error)throw Object.assign(Error(a.error),{kind:a.kind});
+ Object.entries(a.teams).forEach(([id,t])=>merge(id,t));lastSync[who]=Date.now();syncWarn=''}
+function merge(id,t){
+ const old=teamData(id),lists={},last={};
+ Object.values(t.lists).filter(l=>l.sent).sort((a,b)=>a.at-b.at).forEach(l=>l.sent.forEach(x=>last[x.id]=x.eng));
+ const drivers=t.drivers.map(x=>({...x,eng:old.drivers.find(o=>o.id===x.id)?.eng??last[x.id]})),here=new Set(drivers.filter(x=>!x.gone).map(x=>x.id));
+ new Set([...Object.keys(old.lists),...Object.keys(t.lists)]).forEach(k=>{const n=t.lists[k]||{},o=old.lists[k];
+  const mine=o&&o.at===n.at&&(o.sent?!same(id,o):o.pick.length); // ticks made here that are not sent yet
+  lists[k]={...n,pick:(mine?o.pick:(n.sent||[]).map(x=>x.id)).filter(x=>here.has(x)),eng:mine?o.eng:Object.fromEntries((n.sent||[]).map(x=>[x.id,x.eng]))}});
+ saveTeam(id,{drivers,lists})}
+const whoami=()=>location.hash.startsWith('#iame')?'iame':team?.id;
+const wipe=who=>{delete codes[who];keep('codes',codes);open.delete(who);keep('open',[...open]);
+ if(LIVE)TEAMS.forEach(t=>{if(!open.has('iame')&&!open.has(t.id)){delete memory[KEY+t.id];try{localStorage.removeItem('sign-on:'+KEY+t.id)}catch(e){}}})};
+async function sync(){ // get the newest lists, at most every 15 seconds
+ const who=whoami();if(!LIVE||!who||!open.has(who)||Date.now()-(lastSync[who]||0)<15000)return;lastSync[who]=Date.now();
+ const had=JSON.stringify(TEAMS.map(t=>teamData(t.id)))+syncWarn;
+ try{await call(who,'load')}catch(e){if(e.kind==='code'){wipe(who);draw();if($('err'))$('err').textContent='The access code was changed. Enter the new one.';return}syncWarn='No connection. These lists may not be the newest.'}
+ if(whoami()===who&&!busy&&JSON.stringify(TEAMS.map(t=>teamData(t.id)))+syncWarn!==had&&!document.activeElement?.matches('input:not([type=checkbox]),select')){const y=scrollY;draw();scrollTo(0,y)}}
+let busy=false;
+async function run(btn,text,action,extra,done){ // one change in the Sheet
+ if(busy)return;busy=true;const was=btn.textContent,at=location.hash;btn.disabled=true;btn.textContent=text;document.querySelectorAll('.err').forEach(p=>p.textContent='');
+ try{await call(whoami(),action,{team:team.id,...extra});busy=false;done?.();if(location.hash===at){const y=scrollY;draw();scrollTo(0,y)}return true}
+ catch(e){busy=false;btn.disabled=false;btn.textContent=was;if(location.hash!==at)return;
+  let p=btn.closest('form,.send,.ask,.box')?.querySelector('.err');if(!p){p=document.createElement('p');p.className='err';p.setAttribute('role','alert');p.style.marginBottom='8px';btn.before(p)}p.textContent=e.message}}
 
 // ---------- IAME ORDER ----------
 const order=e=>{const teams=[...TEAMS].sort((a,b)=>a.name.localeCompare(b.name)).map(team=>{const d=teamData(team.id),l=d.lists[e.id];return {team,out:d.drivers.some(x=>!x.gone)&&!fits(d,e),sent:l?.sent||null,at:l?.at,by:l?.by,reopened:closed(e)&&l?.reopened}});
@@ -398,7 +430,7 @@ function draw(){
  const [p,a,b]=location.hash.slice(1).split('/');team=race=null;fixing=false;let h;
  if(p==='teams')h=pages.teams();
  else if(p==='calendar')h=pages.calendar();
- else if(p==='iame'){team={id:'iame',name:'IAME restricted',code:IAME_CODE,iame:true};
+ else if(p==='iame'){team={id:'iame',name:'IAME restricted',iame:true};
   if(!open.has('iame'))h=pages.code(team);else{race=a&&races().find(e=>e.id===decodeURIComponent(a));const t=race&&TEAMS.find(x=>x.id===b);if(t){team=t;fixing=true;h=pages.fix(t,race)}else{draft=null;h=race?pages.order(race):pages.iame()}}}
  else if(p==='team'&&(team=TEAMS.find(t=>t.id===a))){
   if(!open.has(a))h=pages.code(team);
@@ -406,6 +438,7 @@ function draw(){
   else{race=b&&races().find(e=>e.id===decodeURIComponent(b));h=race?pages.race(team,race):pages.team(team)}}
  else h=pages.home();
  $('app').innerHTML=h;
+ if(LIVE&&team&&open.has(whoami())){if(syncWarn)$('app').querySelector('h1')?.insertAdjacentHTML('afterend',`<p class="err syncwarn" role="status" style="margin:0 0 12px">${syncWarn}</p>`);sync()}
 }
 let spot=0;
 addEventListener('hashchange',ev=>{const from=new URL(ev.oldURL).hash,to=location.hash;
@@ -417,9 +450,12 @@ addEventListener('click',ev=>{const a=ev.target.closest('a[href^="#"]');if(a){la
  if(act==='allraces'){allRaces=!allRaces;const y=scrollY;draw();scrollTo(0,y)}
  if(act==='install'&&installer){const p=installer;installer=null;p.prompt();p.userChoice.finally(()=>{if(onHome())draw()})}
  if(act==='past'){showPast=!showPast;draw()}
- if(act==='lock'){open.delete(team.id);keep('open',[...open]);location.hash=team.iame?'home':'teams'}
+ if(act==='lock'){wipe(team.id);location.hash=team.iame?'home':'teams'}
  if(act==='ask'){asking=b.dataset.id;draw()}
  if(act==='cancel'){asking=null;draw()}
+ if(LIVE&&act==='remove')return run(b,'Removing…','remove',{id:b.dataset.id},()=>{asking=null});
+ if(LIVE&&act==='send'){const d=teamData(team.id),l=theList(d);return run(b,'Sending…','send',{race:race.id,list:l.pick.map(id=>({id,eng:engOf(team.id,l,id)}))},()=>{draft=null})}
+ if(LIVE&&act==='reopen')return run(b,'One moment…','reopen',{race:race.id,on:!teamData(team.id).lists[race.id]?.reopened});
  if(act==='remove'){const d=teamData(team.id),id=b.dataset.id;coming(d,id).forEach(e=>{const l=d.lists[e.id];l.pick=l.pick.filter(x=>x!==id)});
   d.drivers.find(x=>x.id===id).gone=true;saveTeam(team.id,d);asking=null;draw()}
  if(act==='send'){const d=teamData(team.id),e=theList(d),l=d.lists[race.id]??={pick:[]};if(!fixing&&!isOpen(l,race))return draw();
@@ -439,15 +475,21 @@ addEventListener('change',ev=>{const x=ev.target;
   saveTeam(team.id,d);draw();document.querySelector(`[data-pick="${id}"]`)?.focus({preventScroll:true})}
  if(x.dataset.eng){const d=teamData(team.id),l=theList(d),id=x.dataset.eng,l2=l.eng??={};if(x.value==='')delete l2[id];else l2[id]=d.drivers.find(v=>v.id===id).eng=+x.value;saveTeam(team.id,d);$('send').innerHTML=sendBar(team.id,d,race)}});
 addEventListener('submit',ev=>{ev.preventDefault();const act=ev.target.dataset.do;
- if(act==='unlock'){if($('code').value.trim()!==team.code){$('err').textContent='That code is not right. Check it and try again.';$('code').select();return}
+ if(LIVE&&act==='unlock'){const who=team.id,code=$('code').value.trim(),btn=ev.target.querySelector('button');if(!code){$('err').textContent='Type the access code first.';$('code').focus();return}
+  if(busy)return;busy=true;btn.disabled=true;btn.textContent='Opening…';$('err').textContent='';
+  call(who,'load',{},code).then(()=>{busy=false;codes[who]=code;keep('codes',codes);open.add(who);keep('open',[...open]);draw();scrollTo(0,0)})
+   .catch(e=>{busy=false;if(!$('code'))return;btn.disabled=false;btn.textContent='Open page';$('err').textContent=e.message;$('code').select()});return}
+ if(act==='unlock'){if($('code').value.trim()!==DEMO_CODES[team.id]){$('err').textContent='That code is not right. Check it and try again.';$('code').select();return}
   open.add(team.id);keep('open',[...open]);draw();scrollTo(0,0)}
  if(act==='add'){const name=$('dn').value.trim().replace(/\s+/g,' '),cat=$('dc').value,d=teamData(team.id);lastCat=cat;
   if(!name){$('err').textContent="Type the driver's name first.";$('dn').focus();return}
   if(d.drivers.some(x=>!x.gone&&x.cat===cat&&x.name.toLowerCase()===name.toLowerCase())){$('err').textContent=`${name} is already in ${cat}.`;return}
+  if(LIVE){const had=new Set(d.drivers.map(x=>x.id));run(ev.target.querySelector('button'),'Adding…','add',{name,cat},()=>{$('dn').value='';if(fixing){const n=teamData(team.id),x=n.drivers.find(v=>!had.has(v.id));if(x)theList(n).pick.push(x.id)}}).then(ok=>{if(ok&&!fixing)$('dn')?.focus({preventScroll:true})});return}
   d.drivers.push({id:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,cat});if(fixing)theList(d).pick.push(d.drivers.at(-1).id);saveTeam(team.id,d);draw();if(!fixing)$('dn').focus({preventScroll:true})}});
 $('yr').textContent=new Date().getFullYear();
 draw();load();setInterval(load,EVERY_MINUTES*60000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();sync()}});
+setInterval(()=>{if(!document.hidden)sync()},60000);
 </script>
 </body>
 </html>
