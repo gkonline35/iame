@@ -202,7 +202,8 @@ const logo=t=>{const l=LOGOS[t.id];return l?`<span class="tl"><img src="${l[2]}"
 const memory={};
 const keep=(k,v)=>{memory[k]=v;try{localStorage.setItem('sign-on:'+k,JSON.stringify(v))}catch(e){}};
 const recall=k=>{if(k in memory)return memory[k];try{return memory[k]=JSON.parse(localStorage.getItem('sign-on:'+k))}catch(e){return null}};
-const EXAMPLE={drivers:[['Driver One','MINI U10'],['Driver Two','MINI GR3'],['Driver Three','OKNJ'],['Driver Four','OKNJ'],['Driver Five','OK']].map(([name,cat],i)=>({id:'x'+i,name,cat})),lists:{}};
+const full=(last,first)=>(last+' '+first).trim(); // drivers are shown as Surname Name
+const EXAMPLE={drivers:[['Driver','One','MINI U10'],['Driver','Two','MINI GR3'],['Driver','Three','OKNJ'],['Driver','Four','OKNJ'],['Driver','Five','OK']].map(([last,first,cat],i)=>({id:'x'+i,name:full(last,first),first,last,cat})),lists:{}};
 // team data = {drivers:[{id,name,cat,gone}], lists:{raceId:{pick:[driver ids], eng:{driver id:engines}, sent:[{id,name,cat,eng}], at:time}}}
 const KEY=LIVE?'team4:':'team3:';
 const teamData=id=>recall(KEY+id)||(!LIVE&&id==='kr-motorsport'?structuredClone(EXAMPLE):{drivers:[],lists:{}});
@@ -282,7 +283,7 @@ const pages={
   const row=x=>asking===x.id?`<li class="ask"><b>Remove ${safe(x.name)}?</b> ${(n=>n?`This also takes the driver out of ${n} coming ${n===1?'race':'races'}.`:'')(coming(d,x.id).length)}<div><button class="main" data-do="remove" data-id="${x.id}">Remove</button><button data-do="cancel">Keep</button></div></li>`
    :`<li class="dr"><b>${safe(x.name)}</b><button data-do="ask" data-id="${x.id}" aria-label="Remove ${safe(x.name)}">Remove</button></li>`;
   return `<div class="w"><a class="back" href="#team/${t.id}"><span class="sr">Back to </span>${safe(t.name)}</a><h1>Line up</h1><p class="intro">${safe(t.name)}. Add and remove your drivers here, then choose who races on your team page.</p>
-   <form data-do="add"><label>Driver's name<input type="text" id="dn" maxlength="60" autocomplete="off" autocapitalize="words"></label>
+   <form data-do="add"><label>Name<input type="text" id="dn" maxlength="40" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" aria-required="true"></label><label>Surname<input type="text" id="ds" maxlength="40" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" aria-required="true"></label>
    <label>Category<select id="dc">${cats.map(c=>`<option${c===lastCat?' selected':''}>${safe(c)}</option>`).join('')}</select></label><p class="err" role="alert" id="err"></p><button class="main">Add driver</button></form>
    ${cats.map(c=>{const l=here.filter(x=>x.cat===c).sort((a,b)=>a.name.localeCompare(b.name));return l.length?`<h4>${safe(c)} <span>${count(l.length)}</span></h4><ul>${l.map(row).join('')}</ul>`:''}).join('')||'<p class="demo">No drivers yet. Add your first driver above.</p>'}</div>`},
  race(t,e){
@@ -296,7 +297,7 @@ const pages={
   return `<div class="w"><a class="back" href="#iame/${encodeURIComponent(e.id)}"><span class="sr">Back to </span>Race</a><h1 style="font-size:32px">${safe(t.name)}</h1><p class="intro">${safe(label(e))}<br>${safe(e.track)}, ${dates(e)}</p>
    ${closed(e)?`<div class="box">${was?.reopened?'<p><b>Open for the team.</b> It closes again when they send their list.</p><button data-do="reopen">Close it now</button>':'<p>Let the team change its own list, or correct it yourself below.</p><button data-do="reopen">Reopen for the team</button>'}</div>`:''}
    ${tickList(t,e,l,here)}
-   <h3>Driver not in the list?</h3><form data-do="add"><label>Driver's name<input type="text" id="dn" maxlength="60" autocomplete="off" autocapitalize="words"></label><label>Category<select id="dc">${classesOf(e).map(c=>`<option>${safe(c)}</option>`).join('')}</select></label><p class="err" role="alert" id="err"></p><button class="main">Add to ${safe(t.name)}</button></form>
+   <h3>Driver not in the list?</h3><form data-do="add"><label>Name<input type="text" id="dn" maxlength="40" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" aria-required="true"></label><label>Surname<input type="text" id="ds" maxlength="40" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" aria-required="true"></label><label>Category<select id="dc">${classesOf(e).map(c=>`<option>${safe(c)}</option>`).join('')}</select></label><p class="err" role="alert" id="err"></p><button class="main">Add to ${safe(t.name)}</button></form>
    <div class="send"><div class="w" id="send">${sendBar(t.id,d,e)}</div></div></div>`},
  iame(){
   return `<div class="w"><div class="row"><a class="back" href="#home"><span class="sr">Back to </span>Home</a><button class="quiet" data-do="lock">Log out</button></div><h1>IAME restricted</h1><p class="intro">Open a race to see the lists and make the Excel file.</p>
@@ -386,24 +387,24 @@ function excel(e){
  const sheet=(rows,widths,extra='',view='')=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0">${view}</sheetView></sheetViews><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map((r,i)=>`<row r="${i+1}">${r.map(([v,s=0,f],c)=>{const at=col[c]+(i+1);return f?`<c r="${at}" s="${s}"><f>${X(f)}</f><v>${v}</v></c>`:typeof v==='number'?`<c r="${at}" s="${s}"><v>${v}</v></c>`:`<c r="${at}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`}).join('')}</row>`).join('')}</sheetData>${extra}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>`;
  const long=d=>day(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),full=x=>new Date(x).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
  const s=[[['IAME engine order',1]],[[label(e),6]],[[`${e.track}, ${dates(e)} ${e.end.slice(0,4)}`]],[[`Deadline for lists: ${long(deadline(e))}`]],[[`Made on ${full(Date.now())}`]],[]];
- const block=(list,key,column,more)=>{const from=s.length+1;list.forEach(k=>{const l=o.rows.filter(x=>x[key]===k),n=s.length+1;s.push([[k,3],[l.length,3,`COUNTIFS(Drivers!$${column}$2:$${column}$500,A${n})`],[sum(l),3,`SUMIFS(Drivers!$D$2:$D$500,Drivers!$${column}$2:$${column}$500,A${n})`],...(more?[[more(k),3]]:[])])});
+ const block=(list,key,column,more)=>{const from=s.length+1;list.forEach(k=>{const l=o.rows.filter(x=>x[key]===k),n=s.length+1;s.push([[k,3],[l.length,3,`COUNTIFS(Drivers!$${column}$2:$${column}$500,A${n})`],[sum(l),3,`SUMIFS(Drivers!$E$2:$E$500,Drivers!$${column}$2:$${column}$500,A${n})`],...(more?[[more(k),3]]:[])])});
   const to=s.length;s.push([['Total',4],[o.rows.length,4,`SUM(B${from}:B${to})`],[sum(o.rows),4,`SUM(C${from}:C${to})`],...(more?[['',4]]:[])])};
  s.push([['Team',2],['Drivers',2],['Engines',2],['List received',2]]);
  block(o.teams.map(x=>x.team.name),'team','A',k=>{const x=o.teams.find(v=>v.team.name===k);return x.sent?full(x.at)+(x.sent.length?'':', no drivers')+(x.by?', corrected by IAME':''):x.out?'No drivers in these categories':'Not received'});
  s.push([],[['Category, all teams',2],['Drivers',2],['Engines',2]]);
  block(classesOf(e),'cat','B');
  s.push([],[[`${ENGINES} engines per driver, except ${TEAMS.filter(t=>CHOOSE_ENGINES.includes(t.id)).map(t=>t.name).join(' and ')}, who give the number themselves.`,5]]);
- const d=[[['Team',2],['Category',2],['Driver',2],['Engines',2]],...o.rows.map(x=>[[x.team,3],[x.cat,3],[x.name,3],[x.eng,3]])];
+ const d=[[['Team',2],['Category',2],['Surname',2],['Name',2],['Engines',2]],...o.rows.map(x=>[[x.team,3],[x.cat,3],[x.last||x.name,3],[x.first||'',3],[x.eng,3]])];
  const ns='http://schemas.openxmlformats.org/',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',B='<border><left style="thin"><color rgb="FFC9D2DE"/></left><right style="thin"><color rgb="FFC9D2DE"/></right><top style="thin"><color rgb="FFC9D2DE"/></top><bottom style="thin"><color rgb="FFC9D2DE"/></bottom><diagonal/></border>';
  const F=(x='',c='FF12233F',z=11)=>`<font>${x}<sz val="${z}"/><color rgb="${c}"/><name val="Arial"/><family val="2"/></font>`;
  const files={
   '[Content_Types].xml':`${H}<Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
   '_rels/.rels':`${H}<Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-  'xl/workbook.xml':`${H}<workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><sheets><sheet name="Summary" sheetId="1" r:id="rId1"/><sheet name="Drivers" sheetId="2" r:id="rId2"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="1" hidden="1">Drivers!$A$1:$D$${d.length}</definedName></definedNames></workbook>`,
+  'xl/workbook.xml':`${H}<workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><sheets><sheet name="Summary" sheetId="1" r:id="rId1"/><sheet name="Drivers" sheetId="2" r:id="rId2"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="1" hidden="1">Drivers!$A$1:$E$${d.length}</definedName></definedNames></workbook>`,
   'xl/_rels/workbook.xml.rels':`${H}<Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${ns}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="${ns}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
   'xl/styles.xml':`${H}<styleSheet xmlns="${ns}spreadsheetml/2006/main"><fonts count="5">${F()}${F('<b/>','FF12233F',18)}${F('<b/>','FFFFFFFF')}${F('<b/>')}${F('<i/>','FF51607A',10)}</fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF12233F"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8EDF3"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${B}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7">${[[0,0,0],[1,0,0],[2,2,1],[0,0,1],[3,3,1],[4,0,0],[3,0,0]].map(([f,l,b])=>`<xf numFmtId="0" fontId="${f}" fillId="${l}" borderId="${b}" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>`).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
   'xl/worksheets/sheet1.xml':sheet(s,[30,11,11,40]),
-  'xl/worksheets/sheet2.xml':sheet(d,[22,14,32,11],`<autoFilter ref="A1:D${d.length}"/>`,'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>')};
+  'xl/worksheets/sheet2.xml':sheet(d,[20,13,24,22,11],`<autoFilter ref="A1:E${d.length}"/>`,'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>')};
  // zip it (stored, no compression)
  const enc=new TextEncoder(),T=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0}),crc=b=>{let c=~0;for(const x of b)c=T[(c^x)&255]^(c>>>8);return ~c>>>0};
  const parts=[],dir=[];let at=0;const le=(...v)=>new Uint8Array(v.flatMap(([n,b])=>Array.from({length:b},(_,i)=>(n>>>(8*i))&255)));
@@ -465,7 +466,7 @@ addEventListener('click',ev=>{const a=ev.target.closest('a[href^="#"]');if(a){la
   d.drivers.find(x=>x.id===id).gone=true;saveTeam(team.id,d);asking=null;draw()}
  if(act==='send'){const d=teamData(team.id),e=theList(d),l=d.lists[race.id]??={pick:[]};if(!fixing&&!isOpen(l,race))return draw();
   if(fixing){l.pick=[...e.pick];l.eng={...e.eng}}
-  l.sent=l.pick.map(id=>{const x=d.drivers.find(v=>v.id===id);return {id,name:x.name,cat:x.cat,eng:engOf(team.id,l,id)}});l.at=Date.now();l.by=fixing?'IAME':undefined;delete l.reopened;
+  l.sent=l.pick.map(id=>{const x=d.drivers.find(v=>v.id===id);return {id,name:x.name,first:x.first,last:x.last,cat:x.cat,eng:engOf(team.id,l,id)}});l.at=Date.now();l.by=fixing?'IAME':undefined;delete l.reopened;
   saveTeam(team.id,d);if(fixing||closed(race)){const y=scrollY;draw();scrollTo(0,y)}else $('send').innerHTML=sendBar(team.id,d,race)}
  if(act==='reopen'){const d=teamData(team.id),l=d.lists[race.id]??={pick:[]};if(l.reopened)delete l.reopened;else l.reopened=true;saveTeam(team.id,d);draw()}
  if(act==='excel'){try{const name=`IAME Engine Order - ${label(race)} - ${race.end}`.replace(/[^\p{L}\p{N} ._-]/gu,'')+'.xlsx',file=new File([excel(race)],name,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
@@ -486,11 +487,11 @@ addEventListener('submit',ev=>{ev.preventDefault();const act=ev.target.dataset.d
    .catch(e=>{busy=false;if(!$('code'))return;btn.disabled=false;btn.textContent='Open page';$('err').textContent=e.message;$('code').select()});return}
  if(act==='unlock'){if($('code').value.trim()!==DEMO_CODES[team.id]){$('err').textContent='That code is not right. Check it and try again.';$('code').select();return}
   open.add(team.id);keep('open',[...open]);draw();scrollTo(0,0)}
- if(act==='add'){const name=$('dn').value.trim().replace(/\s+/g,' '),cat=$('dc').value,d=teamData(team.id);lastCat=cat;
-  if(!name){$('err').textContent="Type the driver's name first.";$('dn').focus();return}
+ if(act==='add'){const tidy=id=>$(id).value.trim().replace(/\s+/g,' '),first=tidy('dn'),last=tidy('ds'),name=full(last,first),cat=$('dc').value,d=teamData(team.id);lastCat=cat;
+  if(!first||!last){$('err').textContent='Fill in both the name and the surname.';$(first?'ds':'dn').focus();return}
   if(d.drivers.some(x=>!x.gone&&x.cat===cat&&x.name.toLowerCase()===name.toLowerCase())){$('err').textContent=`${name} is already in ${cat}.`;return}
-  if(LIVE){const had=new Set(d.drivers.map(x=>x.id));run(ev.target.querySelector('button'),'Adding…','add',{name,cat},()=>{$('dn').value='';if(fixing){const n=teamData(team.id),x=n.drivers.find(v=>!had.has(v.id));if(x)theList(n).pick.push(x.id)}}).then(ok=>{if(ok&&!fixing)$('dn')?.focus({preventScroll:true})});return}
-  d.drivers.push({id:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,cat});if(fixing)theList(d).pick.push(d.drivers.at(-1).id);saveTeam(team.id,d);draw();if(!fixing)$('dn').focus({preventScroll:true})}});
+  if(LIVE){const had=new Set(d.drivers.map(x=>x.id));run(ev.target.querySelector('button'),'Adding…','add',{first,last,cat},()=>{$('dn').value=$('ds').value='';if(fixing){const n=teamData(team.id),x=n.drivers.find(v=>!had.has(v.id));if(x)theList(n).pick.push(x.id)}}).then(ok=>{if(ok&&!fixing)$('dn')?.focus({preventScroll:true})});return}
+  d.drivers.push({id:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,first,last,cat});if(fixing)theList(d).pick.push(d.drivers.at(-1).id);saveTeam(team.id,d);draw();if(!fixing)$('dn').focus({preventScroll:true})}});
 $('yr').textContent=new Date().getFullYear();
 draw();load();setInterval(load,EVERY_MINUTES*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();sync()}});
