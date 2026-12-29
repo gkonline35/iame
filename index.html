@@ -261,7 +261,7 @@ const pages={
    <h1 class="sr">IAME</h1>${top.map(e=>{const n=toGo(e);return `<div class="lead"><div class="big">${n>0?`<b>${n}</b><span>${n===1?'day':'days'} to the<br>next race</span>`:'<b class="word">On now</b>'}</div><h2>${safe(label(e))}</h2><p>${safe(e.track)}, ${dates(e)}${closed(e)?'':`<br>Send driver lists by ${dl(e)}`}</p></div>`}).join('')}</div></header>
    <div class="w"><nav class="menu"><a href="#teams"><span>Sign on drivers<small>Choose your team and enter your drivers for each race</small></span><i class="go"></i></a>
    <a href="#calendar"><span>Full calendar<small>${next.length+now.length} races to come</small></span><i class="go"></i></a>
-   <a href="#iame"><span>IAME restricted<small>For IAME only, with code</small></span><i class="go"></i></a></nav>${installBox()}${status()}</div>`},
+   <a href="#iame"><span>IAME restricted<small>For IAME only ${lockIcon}</small></span><i class="go"></i></a></nav>${installBox()}${status()}</div>`},
  teams(){
   return `<div class="w"><a class="back" href="#home"><span class="sr">Back to </span>Home</a><h1>Sign on drivers</h1><p class="intro">Choose your team. You need your team's access code.</p>
    <ul>${[...TEAMS].sort((a,b)=>a.name.localeCompare(b.name)).map(t=>`<li class="link"><a href="#team/${t.id}"><span class="tm"><b>${safe(t.name)}</b>${logo(t)}</span><i class="go"></i></a></li>`).join('')}</ul></div>`},
@@ -417,6 +417,7 @@ function excel(e){
 const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const isApple=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isAndroid=/android/i.test(navigator.userAgent);
 let installer=null,justInstalled=false; // Android gives the page an install button to use
+const lockIcon='<svg viewBox="0 0 16 18" width="14" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Locked" style="vertical-align:-2px;margin-left:3px"><rect x="2" y="8" width="12" height="8.5" rx="2" fill="currentColor"/><path d="M4.7 8V5.2a3.3 3.3 0 0 1 6.6 0V8"/></svg>';
 const shareIcon='<svg viewBox="0 0 20 24" width="15" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15V2M6 5.5 10 1.8l4 3.7M6.500 9H3v13h14V9h-3.500"/></svg>';
 function installBox(){
  if(installed||justInstalled)return '';
