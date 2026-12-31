@@ -78,7 +78,7 @@ li.now{background:rgba(196,226,214,.8)}
 .back,.quiet{display:inline-flex;align-items:center;gap:9px;min-height:44px;max-width:100%;margin-top:calc(14px + env(safe-area-inset-top));padding:0 18px;border:0;border-radius:22px;background:#fff;box-shadow:0 1px 2px rgba(18,35,63,.10),0 3px 10px rgba(18,35,63,.07);font:700 17px/1.2 Barlow,sans-serif;color:var(--ink);text-decoration:none}
 .back{padding-left:16px}
 .back::before{content:"";flex:none;width:9px;height:9px;border:solid var(--go);border-width:0 0 3px 3px;transform:rotate(45deg)}
-.quiet{color:var(--soft);background:none;box-shadow:none;padding:0 4px}
+.quiet{cursor:pointer}.quiet svg{flex:none;color:var(--soft)}.bye{margin:10px 0 0;text-align:center}.bye .quiet{padding:0 26px}
 .back:active{background:var(--wash)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 h1{margin:18px 0 8px;overflow-wrap:anywhere}
@@ -310,7 +310,7 @@ const pages={
    <h1 class="sr">IAME</h1>${top.map(e=>{const n=toGo(e);return `<div class="lead"><div class="big">${n>0?`<b>${n}</b><span>${n===1?'day':'days'} to the<br>next race</span>`:'<b class="word">On now</b>'}</div><h2>${safe(label(e))}</h2><p>${safe(e.track)}, ${dates(e)}${closed(e)?'':`<br>Send driver lists by ${dl(e)}`}</p></div>`}).join('')}</div></header>
    <div class="w"><nav class="menu"><a href="#teams"><span>Sign on drivers<small>Choose your team and enter your drivers for each race</small></span><i class="go"></i></a>
    <a href="#calendar"><span>Full calendar<small>${next.length+now.length} races to come</small></span><i class="go"></i></a>
-   <a href="#iame"><span>IAME restricted<small>For IAME only ${lockIcon}</small></span><i class="go"></i></a></nav>${installBox()}${status()}<button class="quiet" data-do="out">Log out</button></div>`},
+   <a href="#iame"><span>IAME restricted<small>For IAME only ${lockIcon}</small></span><i class="go"></i></a></nav>${installBox()}${status()}<p class="bye"><button class="quiet" data-do="out">${outIcon}Log out</button></p></div>`},
  teams(){
   return `<div class="w"><a class="back" href="#home"><span class="sr">Back to </span>Home</a><h1>Sign on drivers</h1><p class="intro">Choose your team. Another team's page asks for its own access code.</p>
    <ul>${[...TEAMS].sort((a,b)=>a.name.localeCompare(b.name)).map(t=>`<li class="link"><a href="#team/${t.id}"><span class="tm"><b>${safe(t.name)}</b>${logo(t)}</span><i class="go"></i></a></li>`).join('')}</ul></div>`},
@@ -322,7 +322,7 @@ const pages={
   const d=teamData(t.id),here=d.drivers.filter(x=>!x.gone);
   const open=races().filter(e=>when(e)!=='done'),mine=open.filter(e=>fits(d,e,t.id)),list=allRaces||!here.length?open:mine;
   const per=CATEGORIES.map(c=>[c,here.filter(x=>x.cat===c).length]).filter(x=>x[1]).map(([c,n])=>c+': '+n).join(', ');
-  return `<div class="w"><div class="row"><a class="back" href="#teams"><span class="sr">Back to </span>Teams</a><button class="quiet" data-do="lock">Log out</button></div><h1>${safe(t.name)}</h1>
+  return `<div class="w"><div class="row"><a class="back" href="#teams"><span class="sr">Back to </span>Teams</a><button class="quiet" data-do="lock">${outIcon}Log out</button></div><h1>${safe(t.name)}</h1>
    <nav class="menu" style="margin-top:18px"><a href="#team/${t.id}/lineup"><span>Line up<small>${here.length?`${count(new Set(here.map(x=>x.name.toLowerCase())).size)}. ${safe(per)}`:'No drivers yet. Add your drivers first.'}</small></span><i class="go"></i></a>
    ${here.length?`<a href="#team/${t.id}/year"><span>Year plan ${planYear()}<small>${(n=>n?`${n} of ${here.length} planned`:'Choose the championships each driver does this year')(here.filter(x=>planOf(d,x,t.id).length).length)}</small></span><i class="go"></i></a>`:''}</nav>
    <h3>Races</h3><p class="intro">Open a race to choose the drivers taking part. Lists close ${DEADLINE_DAYS} days before the last day of the race, at 23:59 Italian time (22:59 UK time).</p>
@@ -392,7 +392,7 @@ const pages={
  iame(){
   // finished races that have a list: newest first, to look at and to make the Excel file, not to change
   const old=races().filter(e=>when(e)==='done'&&order(e).teams.some(x=>x.sent)).reverse();if(!old.length)showOld=false;
-  return `<div class="w"><div class="row"><a class="back" href="#home"><span class="sr">Back to </span>Home</a><button class="quiet" data-do="lock">Log out</button></div><h1>IAME restricted</h1><p class="intro">Open a race to see the lists and make the Excel file.</p>
+  return `<div class="w"><div class="row"><a class="back" href="#home"><span class="sr">Back to </span>Home</a><button class="quiet" data-do="lock">${outIcon}Log out</button></div><h1>IAME restricted</h1><p class="intro">Open a race to see the lists and make the Excel file.</p>
    <nav class="menu" style="margin:18px 0"><a href="#iame/year"><span>Year plan ${planYear()}<small>All teams: which races each driver plans to do</small></span><i class="go"></i></a></nav>
    ${old.length?`${showOld?'<p style="margin:0 0 10px"><b>Finished races</b></p>':''}<button data-do="old">${showOld?'Show coming races':`Show finished races (${old.length})`}</button>`:''}
    ${byMonth(showOld?old:races().filter(e=>when(e)!=='done'),e=>{const o=order(e),n=o.teams.filter(x=>x.sent).length,all=o.teams.filter(x=>!x.out).length;return `<li class="link"><a href="#iame/${encodeURIComponent(e.id)}"><div class="race"><div class="d">${dates(e)}</div><div class="e"><b>${safe(label(e))}</b><span>${safe(e.track)}</span><span class="st ${n===all?'ok':closed(e)?'wait':''}">${n} of ${all} teams sent${n?`, ${engines(sum(o.rows))}`:''}</span><span>${closed(e)?'Closed, deadline was':'Lists due'} ${dl(e)}</span></div></div><i class="go"></i></a></li>`})}${status()}</div>`},
@@ -596,6 +596,7 @@ function zipFile(files){ // stored, no compression
 const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const isApple=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isAndroid=/android/i.test(navigator.userAgent);
 let installer=null,justInstalled=false; // Android gives the page an install button to use
+const outIcon='<svg viewBox="0 0 20 20" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H4.5A1.5 1.5 0 0 0 3 4.5v11A1.5 1.5 0 0 0 4.5 17H8M13 6l4 4-4 4M17 10H8"/></svg>';
 const lockIcon='<svg viewBox="0 0 16 18" width="14" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Locked" style="vertical-align:-2px;margin-left:3px"><rect x="2" y="8" width="12" height="8.5" rx="2" fill="currentColor"/><path d="M4.7 8V5.2a3.3 3.3 0 0 1 6.6 0V8"/></svg>';
 const shareIcon='<svg viewBox="0 0 20 24" width="15" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15V2M6 5.5 10 1.8l4 3.7M6.500 9H3v13h14V9h-3.500"/></svg>';
 function installBox(){
